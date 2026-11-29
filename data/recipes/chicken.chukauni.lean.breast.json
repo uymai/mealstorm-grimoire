@@ -1,0 +1,59 @@
+{
+  "title": "Chicken Chukauni (Lean Breast Version)",
+  "inspiredBy": {
+    "name": "Chicken Chukauni",
+    "source": "@aathirasethumadhavan (shared by @diyaeatswell)"
+  },
+  "description": "Spiced air-fried chicken breast tossed with red onion and coriander, folded into a garlicky Greek yogurt base finished with a sizzling mustard-seed tadka.",
+  "prepTime": "20 minutes",
+  "cookTime": "12 minutes",
+  "servings": 2,
+  "portion": {
+    "size": "1/2 of the finished dish (about 300g)",
+    "components": [
+      { "item": "Chicken", "amount": "about 150g cooked" },
+      { "item": "Yogurt base with tadka", "amount": "about 1/2 cup" }
+    ]
+  },
+  "difficulty": "Easy",
+  "dateAdded": "2026-11-28",
+  "tags": ["chicken", "indian", "high-protein", "air-fryer", "greek-yogurt", "low-carb"],
+  "ingredients": [
+    "400g boneless skinless chicken breast, cut into small cubes",
+    "2 tsp ginger-garlic paste",
+    "1/2 tsp salt (for chicken)",
+    "1/2 tsp black pepper",
+    "1 tsp Kashmiri chili powder (or paprika)",
+    "1/2 tsp turmeric powder (for chicken)",
+    "1 tsp lemon juice (about 1/6 of a lemon)",
+    "Light spray of canola oil (about 1/2 tsp)",
+    "1 small red onion (about 70g), thinly sliced",
+    "1-2 green chilies, chopped (optional)",
+    "3 tbsp fresh coriander leaves, chopped (divided)",
+    "1 cup (230g) 0% plain Greek yogurt",
+    "1 tsp garlic paste",
+    "1/2 tsp salt (for yogurt)",
+    "1/2 tsp sugar",
+    "1 tbsp canola oil (for tadka)",
+    "1/2 tsp turmeric powder (for tadka)",
+    "1 tsp paprika",
+    "1/2 tsp mustard seeds",
+    "1/2 tsp fenugreek seeds (optional)"
+  ],
+  "instructions": [
+    "In a bowl, toss 400g cubed chicken breast with 2 tsp ginger-garlic paste, 1/2 tsp salt, 1/2 tsp black pepper, 1 tsp Kashmiri chili powder, 1/2 tsp turmeric, and 1 tsp lemon juice. Rest 10-15 minutes.",
+    "Preheat the air fryer to 400°F. Lightly spray the basket with about 1/2 tsp canola oil, add the chicken in a single layer, and cook 8-10 minutes, shaking once halfway, until golden and 165°F inside. Don't overcook — small breast cubes dry out fast.",
+    "Transfer the chicken to a large bowl and add 70g thinly sliced red onion, 1-2 chopped green chilies (if using), and 1.5 tbsp chopped coriander. Mix well and let cool 3-5 minutes so the yogurt won't split.",
+    "In another bowl, whisk 1 cup (230g) 0% Greek yogurt with 1 tsp garlic paste, 1/2 tsp salt, and 1/2 tsp sugar until smooth and creamy.",
+    "In a small pan, heat 1 tbsp canola oil until shimmering and just starting to smoke. Turn off the heat and immediately add 1/2 tsp mustard seeds, 1/2 tsp fenugreek seeds (if using), 1/2 tsp turmeric, and 1 tsp paprika. Swirl for 10-15 seconds — the spices should sizzle but not burn.",
+    "Pour the hot tadka over the yogurt base and swirl gently to keep the red streaks.",
+    "Pour the yogurt mixture over the chicken mixture and fold gently. Finish with the remaining 1.5 tbsp chopped coriander."
+  ],
+  "macros": {
+    "calories": 415,
+    "protein": 60,
+    "carbs": 12,
+    "fat": 14
+  },
+  "notes": "Macros per serving use 0% Greek yogurt and 1 tbsp tadka oil (the original uses 1.5 tbsp mustard oil). Canola stands in for mustard oil. In Canada mustard oil is often labelled for external use only, and canola is its low-erucic cousin. Best eaten warm or at room temperature. For leftovers, eat cold or warm gently, because high heat will split the yogurt. Barley or a bed of arugula keeps protein density higher than rice or roti. Pan-fry option: cook the chicken in a lightly sprayed pan on medium-high until golden."
+}

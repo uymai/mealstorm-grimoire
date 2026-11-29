@@ -84,3 +84,4 @@ Common tags used in recipes:
 - `low-fat` - Low in fat
 - `greek-yogurt` - Built around Greek yogurt
 - `whey` - Uses whey protein powder
+- `low-carb` - Low in carbohydrates
