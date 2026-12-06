@@ -1,0 +1,38 @@
+{
+  "title": "Biscoff Protein Yogurt Bowl",
+  "description": "A speculoos-spiced whey and 0% Greek yogurt bowl with a swirl of Biscoff spread and a crushed Biscoff cookie on top, with about 51g protein per bowl.",
+  "prepTime": "5 minutes",
+  "cookTime": "0 minutes",
+  "servings": 1,
+  "portion": {
+    "size": "1 bowl (about 1 1/4 cups, 290g)"
+  },
+  "difficulty": "Easy",
+  "dateAdded": "2026-12-06",
+  "tags": ["snack", "dessert", "breakfast", "high-protein", "no-cook", "low-fat", "greek-yogurt", "whey", "biscoff"],
+  "ingredients": [
+    "230g (1 cup) 0% plain Greek yogurt",
+    "31g (1 scoop) vanilla whey protein",
+    "1/4 tsp ground cinnamon",
+    "Pinch of ground ginger",
+    "Pinch of ground nutmeg",
+    "1 tsp maple syrup",
+    "1 tsp (5g) Biscoff cookie butter spread",
+    "1 Biscoff cookie (about 6g), crushed",
+    "1–2 tbsp water, as needed"
+  ],
+  "instructions": [
+    "In a bowl, stir 31g (1 scoop) vanilla whey with 1/4 tsp cinnamon, a pinch of ginger and a pinch of nutmeg so the spices are spread through the powder.",
+    "Add about 115g of the Greek yogurt and stir with a fork until smooth. Then add the remaining 115g Greek yogurt a few spoonfuls at a time. Adding it all at once makes whey go gummy.",
+    "Stir in 1 tsp maple syrup. If the bowl is too thick, loosen it with 1–2 tbsp water, 1 tbsp at a time.",
+    "Microwave 1 tsp (5g) Biscoff spread in a small dish for about 10 seconds until runny, then drizzle it over the yogurt and swirl it through with a spoon.",
+    "Just before eating, crush 1 Biscoff cookie (about 6g) over the top so it stays crunchy."
+  ],
+  "macros": {
+    "calories": 355,
+    "protein": 51,
+    "carbs": 25,
+    "fat": 5
+  },
+  "notes": "Protein works out to about 14g per 100 kcal. The spices do most of the speculoos work so the real Biscoff can stay small. Biscoff spread is about 90 kcal and 5g fat per tablespoon. For a stronger Biscoff taste, go up to 1 tbsp (15g) spread (+60 kcal, +3–4g fat). For a gingerbread version, raise the ginger to 1/4 tsp and add a few drops of molasses. For crunch without the cookie, use 10g toasted oats tossed with cinnamon. If using Vega instead of whey, add a splash of milk because it absorbs more liquid."
+}
