@@ -56,6 +56,8 @@ Macro values are numeric and represent one serving of the recipe. In this collec
 5. Set `dateAdded` to today's date so the recipe sorts correctly under "Newest First"
 6. Commit the file to the repository
 
+Not ready to commit a recipe? Add the same JSON to the app's **Local shelf** instead. It's kept in that browser only and checked against this same schema.
+
 ## Tags
 
 Common tags used in recipes:

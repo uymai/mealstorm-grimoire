@@ -4,7 +4,39 @@ import { useState, useEffect, useMemo, Suspense, useRef, useCallback } from 'rea
 import { useSearchParams } from 'next/navigation';
 import Header from './components/Header';
 import Footer from './components/Footer';
-import type { Recipe } from './types';
+import LocalShelfPanel, { type ShelfImportResult } from './components/LocalShelfPanel';
+import type { LocalShelfEntry, Recipe, ShelfRecipe } from './types';
+import { generateRecipeSlug } from '../lib/recipe-schema';
+import {
+  buildShelfBundle,
+  mergeShelfRecipes,
+  parseShelfInput,
+  pinnedFirst,
+  planShelfImport,
+  recipeFilename,
+  shelfBundleFilename,
+} from '../lib/local-shelf';
+import {
+  deleteShelfEntry,
+  getPersistState,
+  getShelfEntries,
+  isShelfSupported,
+  putShelfEntries,
+  requestPersistentStorage,
+  type PersistState,
+} from '../lib/local-shelf-db';
+
+function downloadJson(filename: string, data: unknown) {
+  const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 type WakeLockSentinelLike = {
   addEventListener?: (type: 'release', listener: () => void) => void;
@@ -20,16 +52,33 @@ type NavigatorWithWakeLock = Navigator & {
 
 function RecipesContent() {
   const searchParams = useSearchParams();
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [repoRecipes, setRepoRecipes] = useState<(Recipe & { slug?: string })[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTag, setSelectedTag] = useState('');
   const [sortOrder, setSortOrder] = useState<'default' | 'newest' | 'oldest' | 'title'>('default');
   const [showLimit, setShowLimit] = useState<'all' | '10' | '20' | '50'>('all');
+  const [localOnly, setLocalOnly] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
+  const [selectedRecipe, setSelectedRecipe] = useState<ShelfRecipe | null>(null);
+
+  // Local shelf: recipes kept in this browser's IndexedDB, merged with the bundled ones
+  const [shelfEntries, setShelfEntries] = useState<LocalShelfEntry[]>([]);
+  const [shelfSupported, setShelfSupported] = useState(true);
+  const [shelfOpen, setShelfOpen] = useState(false);
+  const [shelfResult, setShelfResult] = useState<ShelfImportResult | null>(null);
+  const [persistState, setPersistState] = useState<PersistState | null>(null);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const dragDepth = useRef(0);
+
+  const recipes = useMemo(() => mergeShelfRecipes(repoRecipes, shelfEntries), [repoRecipes, shelfEntries]);
+  const repoSlugs = useMemo(
+    () => new Set(repoRecipes.map((recipe) => recipe.slug ?? generateRecipeSlug(recipe.title))),
+    [repoRecipes],
+  );
+  const shelfBySlug = useMemo(() => new Map(shelfEntries.map((entry) => [entry.slug, entry])), [shelfEntries]);
 
   // Pinned recipes for cook mode
-  const [pinnedRecipes, setPinnedRecipes] = useState<Recipe[]>([]);
+  const [pinnedRecipes, setPinnedRecipes] = useState<ShelfRecipe[]>([]);
   const touchStartX = useRef<number>(0);
   const [animPhase, setAnimPhase] = useState<'idle' | 'exit' | 'enter'>('idle');
   const [animDir, setAnimDir] = useState<'left' | 'right'>('left');
@@ -78,7 +127,7 @@ function RecipesContent() {
         const response = await fetch('/api/recipes');
         if (response.ok) {
           const data = await response.json();
-          setRecipes(data);
+          setRepoRecipes(data);
         }
       } catch (error) {
         console.error('Error loading recipes:', error);
@@ -87,8 +136,157 @@ function RecipesContent() {
       }
     };
 
+    const loadShelf = async () => {
+      if (!isShelfSupported()) {
+        setShelfSupported(false);
+        return;
+      }
+      try {
+        setShelfEntries(await getShelfEntries());
+        setPersistState(await getPersistState());
+      } catch (error) {
+        console.error('Error loading local shelf:', error);
+        setShelfSupported(false);
+      }
+    };
+
     loadRecipes();
+    loadShelf();
   }, []);
+
+  const importToShelf = useCallback(async (inputs: { text: string; name?: string }[]) => {
+    const parsed = inputs.map(({ text, name }) => parseShelfInput(text, inputs.length > 1 ? name : undefined));
+    const accepted = parsed.flatMap((result) => result.accepted);
+    const rejected = parsed.flatMap((result) => result.rejected);
+    setShelfOpen(true);
+
+    if (accepted.length === 0) {
+      setShelfResult({ added: [], updated: [], overrides: [], rejected });
+      return false;
+    }
+
+    try {
+      // Read fresh so a second tab's changes aren't lost
+      const existing = await getShelfEntries();
+      const plan = planShelfImport(existing, accepted);
+      await putShelfEntries(plan.entries);
+      setShelfEntries(await getShelfEntries());
+      setPersistState(await requestPersistentStorage());
+      setShelfResult({
+        added: plan.added,
+        updated: plan.updated,
+        overrides: plan.entries.filter((entry) => repoSlugs.has(entry.slug)).map((entry) => entry.recipe.title),
+        rejected,
+      });
+      return rejected.length === 0;
+    } catch (error) {
+      console.error('Error saving to local shelf:', error);
+      setShelfResult({
+        added: [],
+        updated: [],
+        overrides: [],
+        rejected,
+        error: `Couldn't save to the local shelf: ${error instanceof Error ? error.message : String(error)}`,
+      });
+      return false;
+    }
+  }, [repoSlugs]);
+
+  const toggleShelfPin = useCallback(async (slug: string) => {
+    const entry = shelfBySlug.get(slug);
+    if (!entry) return;
+    try {
+      await putShelfEntries([{ ...entry, pinned: !entry.pinned, updatedAt: new Date().toISOString() }]);
+      setShelfEntries(await getShelfEntries());
+    } catch (error) {
+      console.error('Error pinning shelf recipe:', error);
+    }
+  }, [shelfBySlug]);
+
+  const removeFromShelf = useCallback(async (slug: string) => {
+    const entry = shelfBySlug.get(slug);
+    if (!entry) return;
+    const replacesBundled = repoSlugs.has(slug);
+    const message = replacesBundled
+      ? `Remove "${entry.recipe.title}" from your local shelf? The bundled version will show again.`
+      : `Remove "${entry.recipe.title}" from your local shelf? Export a backup first if you might want it back.`;
+    if (!window.confirm(message)) return;
+    try {
+      await deleteShelfEntry(slug);
+      setShelfEntries(await getShelfEntries());
+      setPinnedRecipes(prev => prev.filter(r => r.slug !== slug));
+      setSelectedRecipe(prev => (prev?.slug === slug ? null : prev));
+    } catch (error) {
+      console.error('Error removing shelf recipe:', error);
+    }
+  }, [shelfBySlug, repoSlugs]);
+
+  const exportShelf = useCallback(() => {
+    const now = new Date();
+    downloadJson(shelfBundleFilename(now), buildShelfBundle(shelfEntries, now));
+  }, [shelfEntries]);
+
+  const downloadShelfRecipe = useCallback((slug: string) => {
+    const entry = shelfBySlug.get(slug);
+    if (entry) downloadJson(recipeFilename(slug), entry.recipe);
+  }, [shelfBySlug]);
+
+  const viewShelfRecipe = useCallback((slug: string) => {
+    const recipe = recipes.find(r => r.slug === slug);
+    if (recipe) {
+      setShelfOpen(false);
+      setSelectedRecipe(recipe);
+    }
+  }, [recipes]);
+
+  // Drop .json files anywhere on the page to add them to the local shelf
+  useEffect(() => {
+    if (!shelfSupported) return;
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+
+    const onDragEnter = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth.current += 1;
+      setIsDraggingFiles(true);
+    };
+    const onDragOver = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    };
+    const onDragLeave = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      dragDepth.current = Math.max(0, dragDepth.current - 1);
+      if (dragDepth.current === 0) setIsDraggingFiles(false);
+    };
+    const onDrop = async (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth.current = 0;
+      setIsDraggingFiles(false);
+      const files = Array.from(e.dataTransfer?.files ?? []);
+      const jsonFiles = files.filter((file) => file.name.toLowerCase().endsWith('.json') || file.type === 'application/json');
+      if (jsonFiles.length === 0) {
+        setShelfOpen(true);
+        setShelfResult({ added: [], updated: [], overrides: [], rejected: [], error: 'Only .json files can go on the local shelf.' });
+        return;
+      }
+      const inputs = await Promise.all(jsonFiles.map(async (file) => ({ text: await file.text(), name: file.name })));
+      await importToShelf(inputs);
+    };
+
+    window.addEventListener('dragenter', onDragEnter);
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('dragleave', onDragLeave);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragenter', onDragEnter);
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('dragleave', onDragLeave);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, [shelfSupported, importToShelf]);
 
   // Detect Wake Lock API support and set up listeners
   useEffect(() => {
@@ -126,9 +324,7 @@ function RecipesContent() {
     const recipeParam = searchParams.get('recipe');
     if (recipeParam && recipes.length > 0) {
       // Find recipe by the same slug format used for share links
-      const recipe = recipes.find(r =>
-        recipeParam === generateRecipeSlug(r.title)
-      );
+      const recipe = recipes.find(r => r.slug === recipeParam);
       if (recipe) {
         setSelectedRecipe(recipe);
       }
@@ -176,6 +372,16 @@ function RecipesContent() {
     }
   }, [selectedRecipe, isInPinnedView, navigatePinned]);
 
+  // Escape closes the local shelf panel
+  useEffect(() => {
+    if (!shelfOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShelfOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [shelfOpen]);
+
   // Release wake lock when modal closes
   useEffect(() => {
     if (!selectedRecipe && (wakeLockActive || stayOnEnabled)) {
@@ -216,14 +422,14 @@ function RecipesContent() {
     }
   };
 
-  const togglePin = useCallback((recipe: Recipe) => {
+  const togglePin = useCallback((recipe: ShelfRecipe) => {
     setPinnedRecipes(prev => {
       const already = prev.some(r => r.title === recipe.title);
       return already ? prev.filter(r => r.title !== recipe.title) : [...prev, recipe];
     });
   }, []);
 
-  const isPinned = useCallback((recipe: Recipe) =>
+  const isPinned = useCallback((recipe: ShelfRecipe) =>
     pinnedRecipes.some(r => r.title === recipe.title), [pinnedRecipes]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -269,6 +475,7 @@ function RecipesContent() {
     const normalizedSearchTerm = searchTerm.trim().toLowerCase();
 
     const filtered = recipes.filter(recipe => {
+      if (localOnly && recipe.source !== 'local') return false;
       const matchesSearch = normalizedSearchTerm === '' ||
                            recipe.title.toLowerCase().includes(normalizedSearchTerm) ||
                            recipe.description.toLowerCase().includes(normalizedSearchTerm) ||
@@ -277,24 +484,25 @@ function RecipesContent() {
       return matchesSearch && matchesTag;
     });
 
+    // Pinned shelf recipes stay at the top whatever the sort order
     if (sortOrder === 'title') {
-      return [...filtered].sort((a, b) => a.title.localeCompare(b.title));
+      return pinnedFirst([...filtered].sort((a, b) => a.title.localeCompare(b.title)));
     }
 
     if (sortOrder === 'newest' || sortOrder === 'oldest') {
       // Recipes without a dateAdded sort to the end regardless of direction.
-      return [...filtered].sort((a, b) => {
+      return pinnedFirst([...filtered].sort((a, b) => {
         if (!a.dateAdded && !b.dateAdded) return 0;
         if (!a.dateAdded) return 1;
         if (!b.dateAdded) return -1;
         return sortOrder === 'newest'
           ? b.dateAdded.localeCompare(a.dateAdded)
           : a.dateAdded.localeCompare(b.dateAdded);
-      });
+      }));
     }
 
-    return filtered;
-  }, [recipes, searchTerm, selectedTag, sortOrder]);
+    return pinnedFirst(filtered);
+  }, [recipes, searchTerm, selectedTag, sortOrder, localOnly]);
 
   // Apply the "show" limit on top of the sorted/filtered list, e.g. the 10 newest recipes
   const displayedRecipes = useMemo(() => {
@@ -318,24 +526,18 @@ function RecipesContent() {
     if (displayedRecipes.length < filteredRecipes.length) {
       return `Showing ${displayedRecipes.length} of ${filteredRecipes.length}${sortLabel}`;
     }
+    if (localOnly && filteredRecipes.length === shelfEntries.length) {
+      return `Local Shelf (${filteredRecipes.length})${sortLabel}`;
+    }
     if (filteredRecipes.length === recipes.length) {
       return `All Recipes (${recipes.length})${sortLabel}`;
     }
     return `Search Results (${filteredRecipes.length} of ${recipes.length})${sortLabel}`;
   })();
 
-  // Generate URL-friendly slug from recipe title
-  const generateRecipeSlug = (title: string) => {
-    return title.toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '');
-  };
-
-  // Generate shareable URL for a recipe
-  const getRecipeUrl = (recipe: Recipe) => {
-    const slug = generateRecipeSlug(recipe.title);
-    return `${window.location.origin}/?recipe=${slug}`;
+  // Generate shareable URL for a recipe (a local shelf recipe only opens in a browser that has it)
+  const getRecipeUrl = (recipe: ShelfRecipe) => {
+    return `${window.location.origin}/?recipe=${recipe.slug}`;
   };
 
   const formatRecipeMarkdown = (recipe: Recipe) => {
@@ -402,7 +604,7 @@ function RecipesContent() {
   };
 
   // Copy recipe URL to clipboard
-  const copyRecipeUrl = async (recipe: Recipe) => {
+  const copyRecipeUrl = async (recipe: ShelfRecipe) => {
     try {
       const url = getRecipeUrl(recipe);
       await navigator.clipboard.writeText(url);
@@ -482,7 +684,28 @@ function RecipesContent() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 items-center">
+          <button
+            onClick={() => setShelfOpen(true)}
+            className="px-3 py-1 rounded-full text-sm font-medium border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+            title="Add recipe JSON kept only in this browser"
+          >
+            📥 Local shelf{shelfEntries.length > 0 ? ` (${shelfEntries.length})` : ''}
+          </button>
+          {shelfEntries.length > 0 && (
+            <button
+              onClick={() => setLocalOnly(prev => !prev)}
+              aria-pressed={localOnly}
+              className={`px-3 py-1 rounded-full text-sm ${
+                localOnly
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600'
+              }`}
+            >
+              Local only
+            </button>
+          )}
+          <span className="w-px h-5 bg-gray-300 dark:bg-gray-600 mx-1" aria-hidden="true"></span>
           <button
             onClick={() => setSelectedTag('')}
             className={`px-3 py-1 rounded-full text-sm ${
@@ -600,6 +823,7 @@ function RecipesContent() {
               onClick={() => {
                 setSearchTerm('');
                 setSelectedTag('');
+                setLocalOnly(false);
               }}
               className="mt-4 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
             >
@@ -608,14 +832,15 @@ function RecipesContent() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {displayedRecipes.map((recipe, index) => (
+            {displayedRecipes.map((recipe) => (
               <RecipeCard
-                key={index}
+                key={`${recipe.source}:${recipe.slug}`}
                 recipe={recipe}
                 onClick={() => setSelectedRecipe(recipe)}
                 onShare={copyRecipeUrl}
                 isPinned={isPinned(recipe)}
                 onPin={togglePin}
+                onShelfPin={toggleShelfPin}
               />
             ))}
           </div>
@@ -649,6 +874,36 @@ function RecipesContent() {
             >
               Start Cooking →
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Local shelf panel */}
+      {shelfOpen && (
+        <LocalShelfPanel
+          supported={shelfSupported}
+          entries={shelfEntries}
+          repoSlugs={repoSlugs}
+          persistState={persistState}
+          lastResult={shelfResult}
+          onImport={importToShelf}
+          onTogglePin={toggleShelfPin}
+          onRemove={removeFromShelf}
+          onView={viewShelfRecipe}
+          onDownload={downloadShelfRecipe}
+          onExport={exportShelf}
+          onClose={() => {
+            setShelfOpen(false);
+            setShelfResult(null);
+          }}
+        />
+      )}
+
+      {/* Drop target shown while dragging files over the page */}
+      {isDraggingFiles && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-emerald-600/20 backdrop-blur-sm pointer-events-none">
+          <div className="px-8 py-6 rounded-xl border-2 border-dashed border-emerald-500 bg-white dark:bg-gray-800 text-lg font-semibold text-emerald-800 dark:text-emerald-200 shadow-xl">
+            📥 Drop recipe JSON to add it to your local shelf
           </div>
         </div>
       )}
@@ -695,6 +950,9 @@ function RecipesContent() {
                 <div>
                   <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
                     {selectedRecipe.title}
+                    {selectedRecipe.source === 'local' && (
+                      <LocalBadge overridesRepo={selectedRecipe.overridesRepo} className="ml-3 align-middle" />
+                    )}
                   </h2>
                   <p className="text-lg text-gray-600 dark:text-gray-400 mb-4">
                     {selectedRecipe.description}
@@ -718,6 +976,36 @@ function RecipesContent() {
                   >
                     📌 {isPinned(selectedRecipe) ? 'Pinned' : 'Pin'}
                   </button>
+                  {selectedRecipe.source === 'local' && (
+                    <>
+                      <button
+                        onClick={() => void toggleShelfPin(selectedRecipe.slug)}
+                        aria-pressed={Boolean(shelfBySlug.get(selectedRecipe.slug)?.pinned)}
+                        className={`px-3 py-1 rounded-lg transition-colors text-sm flex items-center gap-1 border font-medium ${
+                          shelfBySlug.get(selectedRecipe.slug)?.pinned
+                            ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-700'
+                            : 'bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'
+                        }`}
+                        title="Keep this shelf recipe at the top of the list"
+                      >
+                        ★ {shelfBySlug.get(selectedRecipe.slug)?.pinned ? 'On top' : 'Keep on top'}
+                      </button>
+                      <button
+                        onClick={() => downloadShelfRecipe(selectedRecipe.slug)}
+                        className="px-3 py-1 rounded-lg transition-colors text-sm border font-medium bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600"
+                        title="Download as a data/recipes JSON file"
+                      >
+                        Download JSON
+                      </button>
+                      <button
+                        onClick={() => void removeFromShelf(selectedRecipe.slug)}
+                        className="px-3 py-1 rounded-lg transition-colors text-sm border font-medium bg-white dark:bg-gray-700 text-red-600 dark:text-red-400 border-gray-300 dark:border-gray-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                        title="Remove from the local shelf"
+                      >
+                        Remove
+                      </button>
+                    </>
+                  )}
                   <button
                     onClick={toggleWakeLock}
                     disabled={!wakeLockSupported}
@@ -862,12 +1150,24 @@ function RecipesContent() {
   );
 }
 
-function RecipeCard({ recipe, onClick, onShare, isPinned, onPin }: {
-  recipe: Recipe;
+function LocalBadge({ overridesRepo, className = '' }: { overridesRepo?: boolean; className?: string }) {
+  return (
+    <span
+      className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200 ${className}`}
+      title={overridesRepo ? 'From your local shelf, replacing the bundled version' : 'From your local shelf (this browser only)'}
+    >
+      {overridesRepo ? 'Local · replaces bundled' : 'Local'}
+    </span>
+  );
+}
+
+function RecipeCard({ recipe, onClick, onShare, isPinned, onPin, onShelfPin }: {
+  recipe: ShelfRecipe;
   onClick: () => void;
-  onShare: (recipe: Recipe) => void;
+  onShare: (recipe: ShelfRecipe) => void;
   isPinned: boolean;
-  onPin: (recipe: Recipe) => void;
+  onPin: (recipe: ShelfRecipe) => void;
+  onShelfPin: (slug: string) => void;
 }) {
   return (
     <div
@@ -875,6 +1175,22 @@ function RecipeCard({ recipe, onClick, onShare, isPinned, onPin }: {
       onClick={onClick}
     >
       <div className="p-6">
+        {recipe.source === 'local' && (
+          <div className="flex items-center justify-between mb-2">
+            <LocalBadge overridesRepo={recipe.overridesRepo} />
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onShelfPin(recipe.slug);
+              }}
+              aria-pressed={Boolean(recipe.pinned)}
+              className={`text-lg leading-none transition-colors ${recipe.pinned ? 'text-amber-500 hover:text-amber-600' : 'text-gray-300 dark:text-gray-600 hover:text-amber-400'}`}
+              title={recipe.pinned ? 'Unpin from the top of the list' : 'Pin to the top of the list'}
+            >
+              ★
+            </button>
+          </div>
+        )}
         <h3 className="text-xl font-bold mb-2 text-gray-900 dark:text-white">
           {recipe.title}
         </h3>
