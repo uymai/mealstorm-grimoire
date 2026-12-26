@@ -2,9 +2,17 @@
 
 import type { LocalShelfEntry } from '../app/types';
 
-const DB_NAME = 'mealstorm-grimoire';
-const DB_VERSION = 1;
-const STORE = 'shelf';
+// These locate data already saved in people's browsers. Changing any of them without a
+// migration in onupgradeneeded makes existing shelves look empty after an update.
+// test/local-shelf-format.test.ts pins them; update that test only together with a migration.
+export const SHELF_DB_NAME = 'mealstorm-grimoire';
+export const SHELF_DB_VERSION = 1;
+export const SHELF_STORE = 'shelf';
+export const SHELF_KEY_PATH = 'slug';
+
+const DB_NAME = SHELF_DB_NAME;
+const DB_VERSION = SHELF_DB_VERSION;
+const STORE = SHELF_STORE;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -19,7 +27,7 @@ function openDb(): Promise<IDBDatabase> {
       request.onupgradeneeded = () => {
         const db = request.result;
         if (!db.objectStoreNames.contains(STORE)) {
-          db.createObjectStore(STORE, { keyPath: 'slug' });
+          db.createObjectStore(STORE, { keyPath: SHELF_KEY_PATH });
         }
       };
       request.onsuccess = () => resolve(request.result);
