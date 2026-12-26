@@ -19,8 +19,13 @@ npm run lint       # ESLint
 - `app/page.tsx` — the recipe browser: search, tag filtering, "Recipe of the Moment", card grid, detail modal, pin-for-cooking queue, Screen Wake Lock.
 - `app/types.ts` — `Recipe`, `RecipeMacros`, `RecipePortion`, `RecipeInspiredBy` interfaces. `portion` describes one serving (and each component's amount for bowls/plates) so the per-serving macros match what's served.
 - `app/api/recipes/route.ts` — API route serving all recipes as JSON (no filtering/business logic — that belongs in the client).
-- `app/components/` — `Header`, `Footer`, `ServiceWorkerRegister`.
-- `lib/recipes.ts` — recipe loader (`loadRecipesFromDirectory`) and schema validator (`isValidRecipe`).
+- `app/components/` — `Header`, `Footer`, `ServiceWorkerRegister`, `LocalShelfPanel`.
+- `lib/recipes.ts` — recipe loader (`loadRecipesFromDirectory`, Node only). Re-exports the schema helpers.
+- `lib/recipe-schema.ts` — `validateRecipe` (readable error list), `isValidRecipe`, `generateRecipeSlug`. No Node imports, so the browser uses it too; keep schema changes here.
+- `lib/local-shelf.ts` — pure local-shelf logic: parse pasted/dropped JSON (one recipe, a list, or a shelf backup bundle), plan imports, merge shelf recipes with bundled ones (same slug replaces the bundled recipe), pinned-first ordering, export bundle. Tested in `test/local-shelf.test.ts`.
+- `lib/local-shelf-db.ts` — IndexedDB storage for the shelf (db `mealstorm-grimoire`, store `shelf`, keyed by slug) and `navigator.storage.persist()`.
+- `test/local-shelf-format.test.ts` + `test/fixtures/local-shelf-*` — pin the shelf's saved formats (IndexedDB name/version/store/key, backup bundle format, slugs). People's shelves and backups live outside the repo, so if you change a format, keep reading the old one (migration in `onupgradeneeded`, or parse the old bundle version), add a new `local-shelf-backup-vN.json` fixture, and never delete old fixtures.
+- `app/components/LocalShelfPanel.tsx` — the local shelf panel (paste, files, export, list with pin/remove/download). Drag-and-drop is wired in `app/page.tsx`.
 - `data/recipes/*.json` — recipe data, source of truth. See `data/recipes/README.md` for schema and tags.
 - `public/manifest.json`, `public/sw.js` — PWA manifest and hand-rolled service worker (stale-while-revalidate for `/api/recipes`, network-first for navigations, cache-first for static assets/icons).
 - `test/` — Vitest tests for the recipe loader/validator.

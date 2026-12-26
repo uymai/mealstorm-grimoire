@@ -1,0 +1,39 @@
+{
+  "format": "mealstorm-grimoire-shelf",
+  "version": 1,
+  "exportedAt": "2026-12-26T05:40:00.000Z",
+  "pinned": ["herb-roasted-turkey-breast"],
+  "recipes": [
+    {
+      "title": "Herb Roasted Turkey Breast",
+      "description": "Bone-in turkey breast rubbed with herb butter and roasted until juicy.",
+      "inspiredBy": { "name": "Holiday turkey breast", "source": "a food blog", "url": "https://example.com/turkey" },
+      "prepTime": "20 minutes",
+      "cookTime": "1 hour 45 minutes",
+      "servings": 8,
+      "portion": {
+        "size": "1/8 of the breast, about 150 g cooked",
+        "components": [{ "item": "Turkey", "amount": "about 150 g cooked" }]
+      },
+      "difficulty": "Medium",
+      "dateAdded": "2026-12-26",
+      "tags": ["dinner", "holiday", "high-protein"],
+      "ingredients": ["1 bone-in turkey breast (about 2.5 kg)", "3 tbsp butter, softened", "1 tbsp chopped fresh thyme"],
+      "instructions": ["Heat the oven to 350°F.", "Rub the herb butter under and over the skin.", "Roast until the thickest part reaches 165°F, then rest 15 minutes."],
+      "notes": "Rest it before slicing.",
+      "macros": { "calories": 320, "protein": 48, "carbs": 0, "fat": 13 }
+    },
+    {
+      "title": "Cranberry Sauce",
+      "description": "Simple stovetop cranberry sauce with orange zest.",
+      "prepTime": "5 minutes",
+      "cookTime": "15 minutes",
+      "servings": 8,
+      "difficulty": "Easy",
+      "tags": ["holiday", "condiment"],
+      "ingredients": ["340 g fresh cranberries", "3/4 cup sugar", "1 cup water", "zest of 1 orange"],
+      "instructions": ["Simmer everything until the berries burst, about 10 minutes.", "Cool; it thickens as it sits."],
+      "macros": { "calories": 90, "protein": 0, "carbs": 23, "fat": 0 }
+    }
+  ]
+}

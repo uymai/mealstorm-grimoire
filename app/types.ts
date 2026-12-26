@@ -38,3 +38,24 @@ export interface Recipe {
   notes?: string;
   macros: RecipeMacros;
 }
+
+export type RecipeSource = 'repo' | 'local';
+
+/** A recipe kept in this browser's local shelf (IndexedDB), keyed by its slug like a filename. */
+export interface LocalShelfEntry {
+  slug: string;
+  recipe: Recipe;
+  /** Pinned shelf recipes sort to the top of the list. */
+  pinned: boolean;
+  addedAt: string;
+  updatedAt: string;
+}
+
+/** A recipe as the page shows it: bundled from data/recipes/ or from the local shelf. */
+export interface ShelfRecipe extends Recipe {
+  slug: string;
+  source: RecipeSource;
+  pinned?: boolean;
+  /** A local recipe whose slug matches a bundled one, and so replaces it in the list. */
+  overridesRepo?: boolean;
+}
