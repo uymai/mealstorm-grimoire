@@ -976,36 +976,6 @@ function RecipesContent() {
                   >
                     📌 {isPinned(selectedRecipe) ? 'Pinned' : 'Pin'}
                   </button>
-                  {selectedRecipe.source === 'local' && (
-                    <>
-                      <button
-                        onClick={() => void toggleShelfPin(selectedRecipe.slug)}
-                        aria-pressed={Boolean(shelfBySlug.get(selectedRecipe.slug)?.pinned)}
-                        className={`px-3 py-1 rounded-lg transition-colors text-sm flex items-center gap-1 border font-medium ${
-                          shelfBySlug.get(selectedRecipe.slug)?.pinned
-                            ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-700'
-                            : 'bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'
-                        }`}
-                        title="Keep this shelf recipe at the top of the list"
-                      >
-                        ★ {shelfBySlug.get(selectedRecipe.slug)?.pinned ? 'On top' : 'Keep on top'}
-                      </button>
-                      <button
-                        onClick={() => downloadShelfRecipe(selectedRecipe.slug)}
-                        className="px-3 py-1 rounded-lg transition-colors text-sm border font-medium bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600"
-                        title="Download as a data/recipes JSON file"
-                      >
-                        Download JSON
-                      </button>
-                      <button
-                        onClick={() => void removeFromShelf(selectedRecipe.slug)}
-                        className="px-3 py-1 rounded-lg transition-colors text-sm border font-medium bg-white dark:bg-gray-700 text-red-600 dark:text-red-400 border-gray-300 dark:border-gray-600 hover:bg-red-50 dark:hover:bg-red-900/20"
-                        title="Remove from the local shelf"
-                      >
-                        Remove
-                      </button>
-                    </>
-                  )}
                   <button
                     onClick={toggleWakeLock}
                     disabled={!wakeLockSupported}
@@ -1041,6 +1011,38 @@ function RecipesContent() {
                   </button>
                 </div>
               </div>
+
+              {selectedRecipe.source === 'local' && (
+                <div className="-mt-2 mb-6 flex flex-wrap items-center gap-2 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800">
+                  <span className="text-sm font-medium text-emerald-900 dark:text-emerald-100 mr-auto">📥 On your local shelf</span>
+                  <button
+                    onClick={() => void toggleShelfPin(selectedRecipe.slug)}
+                    aria-pressed={Boolean(shelfBySlug.get(selectedRecipe.slug)?.pinned)}
+                    className={`px-3 py-1 rounded-lg transition-colors text-sm border font-medium ${
+                      shelfBySlug.get(selectedRecipe.slug)?.pinned
+                        ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-700'
+                        : 'bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'
+                    }`}
+                    title="Keep this shelf recipe at the top of the list"
+                  >
+                    ★ {shelfBySlug.get(selectedRecipe.slug)?.pinned ? 'On top' : 'Keep on top'}
+                  </button>
+                  <button
+                    onClick={() => downloadShelfRecipe(selectedRecipe.slug)}
+                    className="px-3 py-1 rounded-lg transition-colors text-sm border font-medium bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600"
+                    title="Download as a data/recipes JSON file"
+                  >
+                    Download JSON
+                  </button>
+                  <button
+                    onClick={() => void removeFromShelf(selectedRecipe.slug)}
+                    className="px-3 py-1 rounded-lg transition-colors text-sm border font-medium bg-white dark:bg-gray-700 text-red-600 dark:text-red-400 border-gray-300 dark:border-gray-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                    title="Remove from the local shelf"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
 
               <div className="mb-6 border-t border-gray-200 pt-4 dark:border-gray-700">
                 <h3 className="mb-3 text-lg font-semibold text-gray-900 dark:text-white">
